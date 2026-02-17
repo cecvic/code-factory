@@ -1,0 +1,117 @@
+{
+  "$schema": "./risk-policy.schema.json",
+  "version": "1.0.0",
+  "description": "Machine-readable contract for risk tiers, required checks, and merge policy.",
+
+  "riskTiers": {
+    "critical": {
+      "description": "Auth, payments, secrets, infrastructure, CI/CD config",
+      "paths": [
+        "src/auth/**",
+        "src/payments/**",
+        "src/secrets/**",
+        ".github/workflows/**",
+        "risk-policy.json",
+        "Dockerfile",
+        "docker-compose*.yml",
+        "*.env*"
+      ],
+      "requiredChecks": [
+        "risk-policy-gate",
+        "code-review-agent",
+        "unit-tests",
+        "integration-tests",
+        "security-scan",
+        "browser-evidence"
+      ],
+      "requireHumanApproval": true,
+      "maxRemediationAttempts": 2
+    },
+    "high": {
+      "description": "Core business logic, API routes, database migrations",
+      "paths": [
+        "src/api/**",
+        "src/core/**",
+        "src/db/**",
+        "migrations/**",
+        "prisma/**"
+      ],
+      "requiredChecks": [
+        "risk-policy-gate",
+        "code-review-agent",
+        "unit-tests",
+        "integration-tests",
+        "security-scan"
+      ],
+      "requireHumanApproval": false,
+      "maxRemediationAttempts": 3
+    },
+    "medium": {
+      "description": "UI components, utilities, services",
+      "paths": [
+        "src/components/**",
+        "src/utils/**",
+        "src/services/**",
+        "src/hooks/**"
+      ],
+      "requiredChecks": [
+        "risk-policy-gate",
+        "code-review-agent",
+        "unit-tests"
+      ],
+      "requireHumanApproval": false,
+      "maxRemediationAttempts": 3
+    },
+    "low": {
+      "description": "Docs, tests, config, styling",
+      "paths": [
+        "docs/**",
+        "tests/**",
+        "*.md",
+        "*.css",
+        "*.scss",
+        "tailwind.config.*",
+        "tsconfig.json",
+        "package.json"
+      ],
+      "requiredChecks": [
+        "risk-policy-gate",
+        "unit-tests"
+      ],
+      "requireHumanApproval": false,
+      "maxRemediationAttempts": 5
+    }
+  },
+
+  "defaultTier": "medium",
+
+  "docsDriftRules": {
+    "description": "When control-plane files change, corresponding docs must update",
+    "triggers": {
+      "risk-policy.json": ["docs/risk-policy.md"],
+      ".github/workflows/**": ["docs/ci-cd.md"]
+    }
+  },
+
+  "evidenceRequirements": {
+    "browserEvidence": {
+      "description": "Required for UI/flow changes in critical tier",
+      "requiredFor": ["src/auth/**", "src/payments/**", "src/components/checkout/**"],
+      "assertions": [
+        "required_flows_exist",
+        "expected_entrypoint_used",
+        "expected_account_identity",
+        "artifacts_fresh_and_valid"
+      ],
+      "manifestPath": "evidence/browser-evidence.json",
+      "maxAgeMinutes": 30
+    }
+  },
+
+  "mergePolicy": {
+    "requireAllChecksPass": true,
+    "requireConversationsResolved": true,
+    "autoMergeEnabled": false,
+    "staleSHAPolicy": "block"
+  }
+}

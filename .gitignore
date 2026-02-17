@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.remediation-log.json
+.remediation-prompt.md
+.review-findings.json
+.env
+*.local

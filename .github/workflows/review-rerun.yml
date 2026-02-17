@@ -1,0 +1,51 @@
+name: Review Rerun
+
+on:
+  # Triggered after code review completes or PR is updated
+  check_run:
+    types: [completed]
+  pull_request:
+    types: [synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+  checks: read
+
+jobs:
+  rerun-review:
+    name: "🔄 Review Rerun Check"
+    runs-on: ubuntu-latest
+    if: |
+      (github.event_name == 'pull_request') ||
+      (github.event_name == 'check_run' && github.event.check_run.name == 'code-review')
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Review Gate
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.check_run.pull_requests[0].number }}
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.event.check_run.head_sha }}
+          REVIEW_CHECK_NAME: "code-review"
+          REVIEW_TIMEOUT_MINUTES: "20"
+        run: npx tsx scripts/review-gate.ts
+
+      - name: Request Rerun (if needed)
+        if: failure()
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.check_run.pull_requests[0].number }}
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.event.check_run.head_sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx tsx scripts/rerun-review.ts

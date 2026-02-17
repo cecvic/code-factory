@@ -1,0 +1,23 @@
+{
+  "name": "code-factory",
+  "version": "1.0.0",
+  "description": "Code Factory — Agent auto-write & review pipeline. Based on Ryan Carson's pattern.",
+  "private": true,
+  "scripts": {
+    "gate": "tsx scripts/risk-policy-gate.ts",
+    "review-gate": "tsx scripts/review-gate.ts",
+    "rerun-review": "tsx scripts/rerun-review.ts",
+    "auto-resolve": "tsx scripts/auto-resolve-threads.ts",
+    "remediate": "tsx scripts/remediate.ts",
+    "test": "echo \"Add your test runner here\" && exit 0",
+    "lint": "echo \"Add your linter here\" && exit 0"
+  },
+  "dependencies": {
+    "minimatch": "^10.0.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "@types/node": "^22.0.0"
+  }
+}

@@ -1,0 +1,106 @@
+name: Risk Policy Gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: read
+
+jobs:
+  policy-gate:
+    name: "🏭 Risk Policy Gate"
+    runs-on: ubuntu-latest
+    outputs:
+      tier: ${{ steps.gate.outputs.tier }}
+      required-checks: ${{ steps.gate.outputs.required-checks }}
+      require-human-approval: ${{ steps.gate.outputs.require-human-approval }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Risk Policy Gate
+        id: gate
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
+        run: npx tsx scripts/risk-policy-gate.ts
+
+  # --- Fanout: only runs after gate passes ---
+  unit-tests:
+    name: "🧪 Unit Tests"
+    needs: policy-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm ci
+      - run: npm test -- --passWithNoTests
+
+  integration-tests:
+    name: "🔗 Integration Tests"
+    needs: policy-gate
+    if: contains(fromJSON(needs.policy-gate.outputs.required-checks), 'integration-tests')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm ci
+      - run: npm run test:integration --if-present
+
+  security-scan:
+    name: "🔒 Security Scan"
+    needs: policy-gate
+    if: contains(fromJSON(needs.policy-gate.outputs.required-checks), 'security-scan')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm ci
+      - run: npm audit --audit-level=high || true
+      - name: Run CodeQL (if configured)
+        run: echo "CodeQL or custom security scan goes here"
+
+  browser-evidence:
+    name: "🖥️ Browser Evidence"
+    needs: policy-gate
+    if: contains(fromJSON(needs.policy-gate.outputs.required-checks), 'browser-evidence')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm ci
+      - name: Capture browser evidence
+        run: |
+          if [ -f "scripts/capture-browser-evidence.ts" ]; then
+            npx tsx scripts/capture-browser-evidence.ts
+          else
+            echo "⚠️ No browser evidence script found. Skipping."
+          fi
+      - name: Verify browser evidence
+        run: |
+          if [ -f "evidence/browser-evidence.json" ]; then
+            echo "✅ Browser evidence manifest found"
+            cat evidence/browser-evidence.json | jq .
+          else
+            echo "⚠️ No browser evidence manifest"
+          fi
